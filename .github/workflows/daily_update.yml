@@ -9,16 +9,31 @@ on:
 permissions:
   contents: write
 
+# 同一時間只跑一個，避免兩次排程搶著推送
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
 jobs:
   update-market-data:
-    runs-on: ubuntu-latest
+    # data.moa.gov.tw 只放行台灣 IP，GitHub 代管的 runner 在境外會逾時；
+    # 2026-12 起 Cloud Run 代理的出口也連不到，改在台灣的自架 Windows runner 執行。
+    # runner 註冊時要加上 caipan-tw 標籤，詳見 README「自架 runner」一節。
+    runs-on: [self-hosted, Windows, caipan-tw]
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
 
     steps:
       - name: 檢出專案代碼
         uses: actions/checkout@v5
 
-      # fetch_data.py 只用標準函式庫，沒有 requirements.txt，因此不開 pip 快取
+      # 由 setup-python 裝到 runner 自己的工具快取，不依賴機器上裝了哪個 Python
       - name: 設定 Python 環境
         uses: actions/setup-python@v6
         with:
@@ -27,24 +42,25 @@ jobs:
       - name: 驗證行情抓取錯誤處理
         run: python -m unittest discover -s tests
 
-      # MOA_PROXY_BASE 設在 Repository variables（它只是網址，不是機密）；
-      # MOA_PROXY_TOKEN 設在 Repository secrets，沒設就不送標頭。
+      # 在台灣直連即可，不再經過 Cloud Run 代理（MOA_PROXY_BASE 未設定時只走直連）
       - name: 執行行情爬蟲與指標計算
-        env:
-          MOA_PROXY_BASE: ${{ vars.MOA_PROXY_BASE }}
-          MOA_PROXY_TOKEN: ${{ secrets.MOA_PROXY_TOKEN }}
-        run: |
-          python scripts/fetch_data.py
+        run: python scripts/fetch_data.py
 
       - name: 提交並推送最新數據至 GitHub
         if: ${{ !cancelled() }}
+        # Windows PowerShell 5.1 會用系統代碼頁讀腳本，中文放在環境變數才不會變亂碼
+        env:
+          COMMIT_MSG: 'chore: 每日自動更新農產品行情數據 [skip ci]'
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add data/history.json data/latest.json
-          if ! git diff-index --quiet HEAD --; then
-            git commit -m "chore: 每日自動更新農產品行情數據 [skip ci]"
-            git push
-          else
-            echo "今日行情已是最新，無需提交。"
-          fi
+          git diff-index --quiet HEAD --
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "No changes to commit."
+            exit 0
+          }
+          git commit -m $env:COMMIT_MSG
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push
+          exit $LASTEXITCODE

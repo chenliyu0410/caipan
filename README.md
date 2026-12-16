@@ -164,3 +164,16 @@ caipan/
 - 轉發器已部署在 Cloud Run `asia-east1`（台灣彰化），實測透過它取回 2423 筆行情。採開放未驗證存取、由 `X-Caipan-Token` 共用密鑰把關；轉發器只接受 GET、只轉 `data.moa.gov.tw`。
 - GitHub 端設定：`MOA_PROXY_BASE`（Variables）、`MOA_PROXY_TOKEN`（Secrets）。
 - 轉發器程式碼與部署步驟見 [`proxy/README.md`](proxy/README.md)。
+
+### 2026-12-16 Cloud Run 代理也連不到，改用台灣自架 runner
+
+- 2026-12-10 起每次排程都失敗：Cloud Run 代理與 GitHub runner 直連都逾時，行情停在 12/09。
+- 同日在 Cloud Shell（GCP 台北，`104.199.243.73`）直連來源 `200`、5.5 秒，台灣家用網路也正常。也就是說 GCP 台灣機房並未整段被擋；推測是 Cloud Run 沒接 Cloud NAT 時走的共用出口 IP 換成了不被判定為台灣的位址。
+- 改法：workflow 改在台灣的自架 Windows runner 執行（`runs-on: [self-hosted, Windows, caipan-tw]`），直連來源，不再經過代理。Cloud Run 代理與 `MOA_PROXY_*` 設定保留不用，日後要改回只需還原 workflow。
+
+#### 自架 runner 安裝
+
+1. GitHub 儲存庫 → Settings → Actions → Runners → **New self-hosted runner**，選 Windows / x64，照頁面指令下載解壓到例如 `C:\actions-runner`。
+2. 執行 `config.cmd` 時加上標籤：`.\config.cmd --url https://github.com/chenliyu0410/caipan --token <頁面上的 token> --labels caipan-tw`。
+3. 詢問是否安裝成服務時回答 `Y`，讓開機後自動執行；電腦需在排程時段（台灣時間 08:00、12:00、15:00、18:00）開機且連網。
+4. 因為是公開儲存庫，到 Settings → Actions → General → **Fork pull request workflows from outside collaborators** 選「Require approval for all outside collaborators」，避免陌生人的 PR 在這台電腦上執行程式。
