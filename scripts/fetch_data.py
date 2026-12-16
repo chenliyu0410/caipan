@@ -10,8 +10,15 @@ import ssl
 import time
 import urllib.request
 import urllib.parse
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+# Windows 沒有內建時區資料庫，未安裝 tzdata 時 ZoneInfo 會找不到 Asia/Taipei；
+# 台灣不實施日光節約時間，退回固定 UTC+8 結果相同。
+try:
+    TAIPEI_TZ = ZoneInfo("Asia/Taipei")
+except ZoneInfoNotFoundError:
+    TAIPEI_TZ = timezone(timedelta(hours=8), "Asia/Taipei")
 
 # 確保輸出支援 UTF-8
 if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
@@ -207,7 +214,7 @@ def update_history_data(days_back: int = 40):
     existing_dates = set(history.get("dates", []))
     records = history.get("records", {})
 
-    now = datetime.now(ZoneInfo("Asia/Taipei"))
+    now = datetime.now(TAIPEI_TZ)
     dates_to_fetch = []
     failed_dates = []
     successful_dates = []
@@ -327,7 +334,7 @@ def build_latest_dataset(fetch_status):
     formatted_date = f"{latest_dt.year}/{latest_dt.month:02d}/{latest_dt.day:02d}（{weekday_str}）"
 
     output = {
-        "updated_at": datetime.now(ZoneInfo("Asia/Taipei")).isoformat(),
+        "updated_at": datetime.now(TAIPEI_TZ).isoformat(),
         "fetch_status": fetch_status,
         "trade_date": latest_roc,
         "formatted_date": formatted_date,

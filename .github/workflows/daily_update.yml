@@ -33,11 +33,10 @@ jobs:
       - name: 檢出專案代碼
         uses: actions/checkout@v5
 
-      # 由 setup-python 裝到 runner 自己的工具快取，不依賴機器上裝了哪個 Python
-      - name: 設定 Python 環境
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
+      # 直接用 runner 機器上安裝的 Python（3.9 以上、只需標準函式庫）。
+      # 不用 setup-python：它在 Windows 非管理員身分下建立 symlink 會失敗。
+      - name: 確認 Python 環境
+        run: python --version
 
       - name: 驗證行情抓取錯誤處理
         run: python -m unittest discover -s tests
