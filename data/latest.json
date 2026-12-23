@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-21T11:51:13.369257+08:00",
+  "updated_at": "2026-12-23T20:09:09.124838+08:00",
   "fetch_status": {
-    "state": "ok",
-    "failed_dates": [],
-    "successful_dates": [
-      "115.12.21",
-      "115.12.20",
-      "115.12.19"
+    "state": "failed",
+    "failed_dates": [
+      "115.12.23",
+      "115.12.22",
+      "115.12.21"
     ],
-    "route": "直連"
+    "successful_dates": [],
+    "route": null
   },
   "trade_date": "115.12.20",
   "formatted_date": "2026/12/20（日）",
